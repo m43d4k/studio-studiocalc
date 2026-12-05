@@ -496,7 +496,7 @@ public:
         };
         const auto bindRow = [this](auto& buttons, Label& label, const String& title, int Settings::* field)
         {
-            setupLabel(label, title);
+            setupLabel(label, title, 14.0f);
             addAndMakeVisible(label);
             for (std::size_t index = 0; index < pitchNames.size(); ++index)
             {
@@ -528,12 +528,21 @@ public:
 
     void resized() override
     {
+        constexpr int labelHeight = 24;
+        constexpr int labelGap = 8;
+        constexpr int buttonHeight = 44;
+        constexpr int buttonGap = 7;
+        constexpr int noteRowGap = 12;
+        constexpr int resultsGap = 38;
+        constexpr int resultRowHeight = 52;
+        constexpr int resultsHeight = headingHeight + 2 * resultRowHeight + 1;
+
         auto area = getLocalBounds();
         const auto placeRow = [&area](Label& label, auto& buttons)
         {
-            constexpr int buttonGap = 5;
-            label.setBounds(area.removeFromTop(20));
-            const auto row = area.removeFromTop(34);
+            label.setBounds(area.removeFromTop(labelHeight));
+            area.removeFromTop(labelGap);
+            const auto row = area.removeFromTop(buttonHeight);
             const auto width = row.getWidth() + buttonGap;
             for (int index = 0; index < notesPerOctave; ++index)
             {
@@ -542,11 +551,12 @@ public:
                 buttons[static_cast<std::size_t>(index)].setBounds(row.getX() + left, row.getY(),
                                                                   right - left, row.getHeight());
             }
-            area.removeFromTop(gap);
         };
         placeRow(fromLabel, fromButtons);
+        area.removeFromTop(noteRowGap);
         placeRow(toLabel, toButtons);
-        results.setBounds(area.removeFromTop(132));
+        area.removeFromTop(resultsGap);
+        results.setBounds(area.removeFromTop(resultsHeight));
     }
 
 private:
