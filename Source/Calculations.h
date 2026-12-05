@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -38,6 +39,7 @@ struct ReverbTimes
 ReverbTimes reverbTimes(double totalMs, double preDelayFraction) noexcept;
 
 bool isMidiNote(int midi) noexcept;
+std::optional<int> shiftOctave(int midi, bool up) noexcept;
 std::string noteName(int midi);
 double pitchHz(int midi, double referenceHz) noexcept;
 

@@ -26,6 +26,15 @@ bool isMidiNote(int midi) noexcept
     return midi >= firstMidiNote && midi <= lastMidiNote;
 }
 
+std::optional<int> shiftOctave(int midi, bool up) noexcept
+{
+    if (!isMidiNote(midi))
+        return std::nullopt;
+
+    const auto shifted = midi + (up ? notesPerOctave : -notesPerOctave);
+    return isMidiNote(shifted) ? std::optional<int>(shifted) : std::nullopt;
+}
+
 std::string noteName(int midi)
 {
     static constexpr std::array names { "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" };

@@ -46,6 +46,12 @@ int main()
     expect(noteName(69) == "A3", "MIDI 69 is A3");
     expect(noteName(127) == "G8", "MIDI 127 is G8");
     expect(noteName(128).empty(), "Notes past the MIDI range have no name");
+    expect(shiftOctave(69, true) == 81 && shiftOctave(69, false) == 57,
+           "An octave step moves A3 to A4 or A2");
+    expect(shiftOctave(115, true) == 127 && shiftOctave(12, false) == 0,
+           "An octave step can reach the endpoints of the MIDI range");
+    expect(!shiftOctave(116, true) && !shiftOctave(11, false) && !shiftOctave(-1, true),
+           "An octave step outside the MIDI range is unavailable");
     near(pitchHz(69, 442.0), 442.0, "The reference pitch is adjustable");
     near(pitchHz(81, 440.0), 880.0, "An octave above A3 doubles the frequency");
     near(pitchHz(60, 440.0), 261.625565, "MIDI 60 at A3 = 440 Hz is 261.626 Hz");

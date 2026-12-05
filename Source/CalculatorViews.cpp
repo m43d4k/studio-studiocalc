@@ -347,7 +347,7 @@ private:
     DataTable noteLengths, lfoRates, reverb;
 };
 
-class PitchView final : public CalculatorView, private juce::TableListBoxModel
+class PitchView final : public CalculatorView, private juce::TableListBoxModel, private juce::KeyListener
 {
 public:
     PitchView(StudioCalcProcessor& owner, const CopyValue& copy)
@@ -377,12 +377,22 @@ public:
         notes.getViewport()->setScrollBarsShown(true, false, false, false);
         notes.getVerticalScrollBar().setColour(juce::ScrollBar::thumbColourId, colours::secondary);
         notes.setModel(this);
+        notes.addMouseListener(this, true);
+        notes.addKeyListener(this);
+        // Focused cells route key presses through the viewport before reaching the table.
+        notes.getViewport()->addKeyListener(this);
 
         for (auto* component : std::initializer_list<juce::Component*> { &referenceField, &convention, &notes })
             addAndMakeVisible(*component);
     }
 
-    ~PitchView() override { notes.setModel(nullptr); }
+    ~PitchView() override
+    {
+        notes.getViewport()->removeKeyListener(this);
+        notes.removeKeyListener(this);
+        notes.removeMouseListener(this);
+        notes.setModel(nullptr);
+    }
 
     void refresh(const Settings& options, const Transport&) override
     {
@@ -419,6 +429,38 @@ public:
     }
 
 private:
+    using CalculatorView::keyPressed;
+
+    void mouseDown(const juce::MouseEvent& event) override
+    {
+        if (!event.mods.isLeftButtonDown() || dynamic_cast<ResultCell*>(event.originalComponent) == nullptr)
+            return;
+
+        const auto position = event.getEventRelativeTo(&notes).getPosition();
+        const auto row = notes.getRowContainingPosition(position.x, position.y);
+        if (row >= 0)
+            notes.selectRow(row, true);
+    }
+
+    bool keyPressed(const juce::KeyPress& key, juce::Component*) override
+    {
+        const auto raiseOctave = key.isKeyCode(juce::KeyPress::downKey);
+        if (key.getModifiers().withoutMouseButtons() != juce::ModifierKeys::shiftModifier
+            || (!raiseOctave && !key.isKeyCode(juce::KeyPress::upKey)))
+            return false;
+
+        const auto selected = notes.getSelectedRow();
+        if (selected < 0)
+            return false;
+
+        if (const auto target = shiftOctave(firstMidiNote + selected, raiseOctave))
+        {
+            notes.grabKeyboardFocus();
+            notes.selectRow(*target - firstMidiNote);
+        }
+        return true;
+    }
+
     int getNumRows() override { return lastMidiNote - firstMidiNote + 1; }
 
     void paintRowBackground(Graphics& g, int row, int width, int, bool selected) override
