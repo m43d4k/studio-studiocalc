@@ -484,150 +484,94 @@ private:
     juce::TableListBox notes;
 };
 
-void populateNotePicker(ComboBox& notes)
-{
-    for (int midi = firstMidiNote; midi <= lastMidiNote; ++midi)
-    {
-        const auto name = String(noteName(midi));
-        notes.addItem(name + "  /  " + String(midi), midi + 1);
-    }
-}
-
 class IntervalView final : public CalculatorView
 {
 public:
     IntervalView(StudioCalcProcessor& owner, const CopyValue& copy)
-        : processor(owner), firstField("From", first), secondField("To", second),
-          baseField("From", base), modeField("Transpose by", mode), directionField("Direction", direction),
-          intervalField("Interval", interval), stepsField("Semitones", steps),
-          measured({ { "Interval", 152 }, { "Semitones", 78 }, { "Direction", 82 } }, 1, copy),
-          transposed({ { "Note", 85 }, { "MIDI", 65 }, { "Interval", 155 }, { "Semitones", 90 } }, 1, copy),
-          referenceLow({ { "Interval", 150 }, { "Semitones", 65 } }, 7, copy),
-          referenceHigh({ { "Interval", 150 }, { "Semitones", 65 } }, 6, copy)
+        : processor(owner),
+          results({ { "Direction", 110 }, { "Semitones", 110 }, { "Interval", 250 } }, 2, copy)
     {
-        for (auto* picker : { &first, &second, &base })
-            populateNotePicker(*picker);
-        for (int distance = 0; distance <= maxNamedInterval; ++distance)
-            interval.addItem(String(intervalName(distance)), distance + 1);
-
-        mode.addItem("Interval", 1);
-        mode.addItem("Semitones", 2);
-        direction.addItem("Up", 1);
-        direction.addItem("Down", 2);
-        setupNumber(steps, "Semitones", 0, lastMidiNote, 1);
-
-        const auto bindNote = [this](ComboBox& picker, int Settings::* field)
+        static constexpr std::array pitchNames {
+            "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"
+        };
+        const auto bindRow = [this](auto& buttons, Label& label, const String& title, int Settings::* field)
         {
-            auto* control = &picker;
-            picker.onChange = [this, control, field]
+            setupLabel(label, title);
+            addAndMakeVisible(label);
+            for (std::size_t index = 0; index < pitchNames.size(); ++index)
             {
-                processor.changeSettings([control, field](auto& value) { value.*field = control->getSelectedId() - 1; });
-            };
+                auto& button = buttons[index];
+                const auto note = String::fromUTF8(pitchNames[index]);
+                button.setButtonText(note);
+                button.setTitle(title + " " + note);
+                button.setToggleable(true);
+                button.onClick = [this, field, pitchClass = static_cast<int>(index)]
+                {
+                    processor.changeSettings([pitchClass, field](auto& value) { value.*field = pitchClass; });
+                    showIntervals(processor.getSettings());
+                };
+                addAndMakeVisible(button);
+            }
         };
-        bindNote(first, &Settings::firstNote);
-        bindNote(second, &Settings::secondNote);
-        bindNote(base, &Settings::transposeFrom);
-        bindNote(interval, &Settings::interval);
+        bindRow(fromButtons, fromLabel, "From", &Settings::intervalFrom);
+        bindRow(toButtons, toLabel, "To", &Settings::intervalTo);
 
-        mode.onChange = [this]
-        {
-            processor.changeSettings([this](auto& value) { value.transposeByInterval = mode.getSelectedId() == 1; });
-        };
-        direction.onChange = [this]
-        {
-            processor.changeSettings([this](auto& value) { value.ascending = direction.getSelectedId() == 1; });
-        };
-        steps.onValueChange = [this]
-        {
-            processor.changeSettings([this](auto& value) { value.semitones = static_cast<int>(steps.getValue()); });
-        };
-
-        setupLabel(measureTitle, "Measure an interval", 16.0f, colours::text);
-        setupLabel(transposeTitle, "Transpose a note", 16.0f, colours::text);
-        setupLabel(referenceTitle, "Interval reference", 16.0f, colours::text);
-
-        for (auto* component : std::initializer_list<juce::Component*> {
-                 &measureTitle, &firstField, &secondField, &measured, &transposeTitle, &baseField,
-                 &modeField, &directionField, &intervalField, &stepsField, &transposed,
-                 &referenceTitle, &referenceLow, &referenceHigh })
-            addAndMakeVisible(*component);
-
-        for (int distance = 0; distance <= notesPerOctave; ++distance)
-        {
-            auto& table = distance <= 6 ? referenceLow : referenceHigh;
-            const auto row = distance <= 6 ? distance : distance - 7;
-            table.set(row, 0, String(intervalName(distance)), true);
-            table.set(row, 1, String(distance), true);
-        }
+        results.set(0, 0, "Up");
+        results.set(1, 0, "Down");
+        addAndMakeVisible(results);
     }
 
     void refresh(const Settings& options, const Transport&) override
     {
-        first.setSelectedId(options.firstNote + 1, dontSendNotification);
-        second.setSelectedId(options.secondNote + 1, dontSendNotification);
-        base.setSelectedId(options.transposeFrom + 1, dontSendNotification);
-        interval.setSelectedId(options.interval + 1, dontSendNotification);
-        steps.setValue(options.semitones, dontSendNotification);
-        mode.setSelectedId(options.transposeByInterval ? 1 : 2, dontSendNotification);
-        direction.setSelectedId(options.ascending ? 1 : 2, dontSendNotification);
-        intervalField.setVisible(options.transposeByInterval);
-        stepsField.setVisible(!options.transposeByInterval);
-
-        const auto difference = options.secondNote - options.firstNote;
-        measured.set(0, 0, intervalName(difference), true);
-        measured.set(0, 1, String(difference), true);
-        measured.set(0, 2, difference > 0 ? "Up" : difference < 0 ? "Down" : unavailable);
-
-        const auto distance = options.transposeByInterval ? options.interval : options.semitones;
-        const auto shift = options.ascending ? distance : -distance;
-        const auto midi = transpose(options.transposeFrom, shift);
-        transposed.set(0, 0, midi ? String(noteName(*midi)) : String("Out of MIDI range"), midi.has_value());
-        transposed.set(0, 1, midi ? String(*midi) : unavailable, midi.has_value());
-        transposed.set(0, 2, intervalName(shift), true);
-        transposed.set(0, 3, String(shift), true);
+        showIntervals(options);
     }
 
     void resized() override
     {
         auto area = getLocalBounds();
-
-        measureTitle.setBounds(area.removeFromTop(24));
-        auto measureFields = area.removeFromTop(52);
-        firstField.setBounds(measureFields.removeFromLeft(138));
-        measureFields.removeFromLeft(gap);
-        secondField.setBounds(measureFields.removeFromLeft(138));
-        area.removeFromTop(6);
-        measured.setBounds(area.removeFromTop(56));
-        area.removeFromTop(gap);
-
-        transposeTitle.setBounds(area.removeFromTop(24));
-        auto transposeFields = area.removeFromTop(52);
-        baseField.setBounds(transposeFields.removeFromLeft(138));
-        transposeFields.removeFromLeft(gap);
-        modeField.setBounds(transposeFields.removeFromLeft(123));
-        transposeFields.removeFromLeft(gap);
-        directionField.setBounds(transposeFields.removeFromLeft(92));
-        transposeFields.removeFromLeft(gap);
-        const auto input = transposeFields.removeFromLeft(177);
-        intervalField.setBounds(input);
-        stepsField.setBounds(input);
-        area.removeFromTop(6);
-        transposed.setBounds(area.removeFromTop(56));
-        area.removeFromTop(gap);
-
-        referenceTitle.setBounds(area.removeFromTop(24));
-        referenceLow.setBounds(area.removeFromLeft((area.getWidth() - gap) / 2));
-        area.removeFromLeft(gap);
-        referenceHigh.setBounds(area);
+        const auto placeRow = [&area](Label& label, auto& buttons)
+        {
+            constexpr int buttonGap = 5;
+            label.setBounds(area.removeFromTop(20));
+            const auto row = area.removeFromTop(34);
+            const auto width = row.getWidth() + buttonGap;
+            for (int index = 0; index < notesPerOctave; ++index)
+            {
+                const auto left = index * width / notesPerOctave;
+                const auto right = (index + 1) * width / notesPerOctave - buttonGap;
+                buttons[static_cast<std::size_t>(index)].setBounds(row.getX() + left, row.getY(),
+                                                                  right - left, row.getHeight());
+            }
+            area.removeFromTop(gap);
+        };
+        placeRow(fromLabel, fromButtons);
+        placeRow(toLabel, toButtons);
+        results.setBounds(area.removeFromTop(132));
     }
 
 private:
+    void showIntervals(const Settings& options)
+    {
+        for (std::size_t index = 0; index < fromButtons.size(); ++index)
+        {
+            const auto pitchClass = static_cast<int>(index);
+            fromButtons[index].setToggleState(pitchClass == options.intervalFrom, dontSendNotification);
+            toButtons[index].setToggleState(pitchClass == options.intervalTo, dontSendNotification);
+        }
+        const auto intervals = intervalsBetween(options.intervalFrom, options.intervalTo);
+        const auto showResult = [this](int row, const IntervalResult& result)
+        {
+            results.set(row, 1, String(result.semitones), true);
+            results.set(row, 2, String::fromUTF8(result.name.data(), static_cast<int>(result.name.size())), true);
+        };
+        showResult(0, intervals.up);
+        showResult(1, intervals.down);
+    }
+
     StudioCalcProcessor& processor;
-    ComboBox first, second, base, mode, direction, interval;
-    Slider steps;
-    LabeledControl firstField, secondField, baseField, modeField, directionField, intervalField, stepsField;
-    Label measureTitle, transposeTitle, referenceTitle;
-    DataTable measured, transposed, referenceLow, referenceHigh;
+    std::array<TextButton, notesPerOctave> fromButtons, toButtons;
+    Label fromLabel, toLabel;
+    DataTable results;
 };
 }
 

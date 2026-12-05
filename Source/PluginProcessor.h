@@ -5,6 +5,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <atomic>
+#include <optional>
 
 namespace studiocalc
 {
@@ -16,13 +17,8 @@ struct Settings
     Meter manualMeter;
     double referenceHz = defaultReferenceHz;
     int pitchTopNote = middleC;
-    int firstNote = middleC;
-    int secondNote = middleC + 7;
-    int transposeFrom = middleC;
-    int interval = 7;
-    int semitones = 7;
-    bool transposeByInterval = true;
-    bool ascending = true;
+    int intervalFrom = 0;
+    int intervalTo = 7;
 
     bool operator==(const Settings& other) const noexcept;
 };
@@ -33,7 +29,6 @@ constexpr double minReferenceHz = 1.0;
 constexpr double maxReferenceHz = 9999.999;
 constexpr int maxManualNumerator = 32;
 constexpr int maxManualDenominator = 32;
-constexpr int maxNamedInterval = 24;
 
 struct Transport
 {

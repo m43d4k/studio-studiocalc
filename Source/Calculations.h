@@ -1,7 +1,7 @@
 #pragma once
 
-#include <optional>
 #include <string>
+#include <string_view>
 
 namespace studiocalc
 {
@@ -33,6 +33,18 @@ double periodMs(double hertz) noexcept;
 bool isMidiNote(int midi) noexcept;
 std::string noteName(int midi);
 double pitchHz(int midi, double referenceHz) noexcept;
-std::string intervalName(int semitones);
-std::optional<int> transpose(int midi, int semitones) noexcept;
+
+struct IntervalResult
+{
+    int semitones;
+    std::string_view name;
+};
+
+struct DirectedIntervals
+{
+    IntervalResult up;
+    IntervalResult down;
+};
+
+DirectedIntervals intervalsBetween(int from, int to) noexcept;
 }

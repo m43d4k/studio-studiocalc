@@ -30,8 +30,7 @@ bool Settings::operator==(const Settings& other) const noexcept
     const auto fields = [](const Settings& value)
     {
         return std::tie(value.tab, value.followHost, value.manualBpm, value.manualMeter, value.referenceHz,
-                        value.pitchTopNote, value.firstNote, value.secondNote, value.transposeFrom,
-                        value.interval, value.semitones, value.transposeByInterval, value.ascending);
+                        value.pitchTopNote, value.intervalFrom, value.intervalTo);
     };
     return fields(*this) == fields(other);
 }
@@ -135,13 +134,8 @@ void StudioCalcProcessor::getStateInformation(juce::MemoryBlock& dest)
     xml.setAttribute("meterDenominator", saved.manualMeter.denominator);
     xml.setAttribute("referenceHz", saved.referenceHz);
     xml.setAttribute("pitchTopNote", saved.pitchTopNote);
-    xml.setAttribute("firstNote", saved.firstNote);
-    xml.setAttribute("secondNote", saved.secondNote);
-    xml.setAttribute("transposeFrom", saved.transposeFrom);
-    xml.setAttribute("interval", saved.interval);
-    xml.setAttribute("semitones", saved.semitones);
-    xml.setAttribute("transposeByInterval", saved.transposeByInterval);
-    xml.setAttribute("ascending", saved.ascending);
+    xml.setAttribute("intervalFrom", saved.intervalFrom);
+    xml.setAttribute("intervalTo", saved.intervalTo);
     copyXmlToBinary(xml, dest);
 }
 
@@ -168,13 +162,15 @@ void StudioCalcProcessor::setStateInformation(const void* data, int size)
     const auto legacyOctave = readInt(*xml, "octave", 3, lowestOctave, 8);
     const auto legacyTopNote = firstMidiNote + (legacyOctave - lowestOctave) * notesPerOctave;
     restored.pitchTopNote = readInt(*xml, "pitchTopNote", legacyTopNote, firstMidiNote, lastMidiNote);
-    restored.firstNote = readInt(*xml, "firstNote", restored.firstNote, firstMidiNote, lastMidiNote);
-    restored.secondNote = readInt(*xml, "secondNote", restored.secondNote, firstMidiNote, lastMidiNote);
-    restored.transposeFrom = readInt(*xml, "transposeFrom", restored.transposeFrom, firstMidiNote, lastMidiNote);
-    restored.interval = readInt(*xml, "interval", restored.interval, 0, maxNamedInterval);
-    restored.semitones = readInt(*xml, "semitones", restored.semitones, 0, lastMidiNote);
-    restored.transposeByInterval = xml->getBoolAttribute("transposeByInterval", restored.transposeByInterval);
-    restored.ascending = xml->getBoolAttribute("ascending", restored.ascending);
+
+    // The previous interval inputs were MIDI notes with octaves.
+    const auto readPitchClass = [&xml](const char* attribute, const char* legacyAttribute, int defaultValue)
+    {
+        const auto legacyNote = readInt(*xml, legacyAttribute, defaultValue, firstMidiNote, lastMidiNote);
+        return readInt(*xml, attribute, legacyNote % notesPerOctave, 0, notesPerOctave - 1);
+    };
+    restored.intervalFrom = readPitchClass("intervalFrom", "firstNote", restored.intervalFrom);
+    restored.intervalTo = readPitchClass("intervalTo", "secondNote", restored.intervalTo);
 
     const juce::ScopedLock lock(settingsLock);
     settings = restored;

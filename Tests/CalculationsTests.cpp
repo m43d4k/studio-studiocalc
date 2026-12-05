@@ -42,12 +42,25 @@ int main()
     near(pitchHz(60, 440.0), 261.625565, "MIDI 60 at A3 = 440 Hz is 261.626 Hz");
     near(periodMs(pitchHz(69, 440.0)), 1000.0 / 440.0, "A3 has a 2.273 ms period");
 
-    expect(intervalName(0) == "Unison", "Zero semitones is a unison");
-    expect(intervalName(-7) == "Perfect 5th", "A descending fifth is still a perfect fifth");
-    expect(intervalName(13) == "Minor 9th", "A compound interval gets a conventional name");
-    expect(intervalName(24) == "Double octave", "Two octaves have a dedicated name");
-    expect(intervalName(26) == "2 octaves + Major 2nd", "Larger intervals show octaves and remainder");
-    expect(transpose(60, 7) == 67, "Ascending seven semitones from C3 yields G3");
-    expect(transpose(60, -7) == 53, "Descending seven semitones from C3 yields F2");
-    expect(!transpose(0, -1) && !transpose(127, 1), "Transposition reports out-of-range notes");
+    const auto cToG = intervalsBetween(0, 7);
+    expect(cToG.up.semitones == 7 && cToG.up.name == "Perfect 5th",
+           "C to G up is seven semitones and a perfect fifth");
+    expect(cToG.down.semitones == -5 && cToG.down.name == "Perfect 4th",
+           "C to G down is five semitones and a perfect fourth");
+
+    const auto bToC = intervalsBetween(11, 0);
+    expect(bToC.up.semitones == 1 && bToC.up.name == "Minor 2nd",
+           "B to C up wraps by one semitone");
+    expect(bToC.down.semitones == -11 && bToC.down.name == "Major 7th",
+           "B to C down is eleven semitones");
+
+    const auto same = intervalsBetween(7, 7);
+    expect(same.up.semitones == 0 && same.down.semitones == 0
+               && same.up.name == "Unison" && same.down.name == "Unison",
+           "Matching notes have zero distance in both directions");
+
+    const auto tritone = intervalsBetween(0, 6);
+    expect(tritone.up.semitones == 6 && tritone.down.semitones == -6
+               && tritone.up.name == tritone.down.name,
+           "A tritone has the same size and name in both directions");
 }
