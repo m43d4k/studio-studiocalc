@@ -1,0 +1,18 @@
+# macOS / Xcode
+.DS_Store
+/DerivedData/
+xcuserdata/
+
+# CMake build output
+/build/
+/build-*/
+/cmake-build-*/
+/CMakeFiles/
+/CMakeCache.txt
+/cmake_install.cmake
+/compile_commands.json
+
+# Python
+/.venv/
+__pycache__/
+*.py[cod]
