@@ -29,8 +29,8 @@ bool Settings::operator==(const Settings& other) const noexcept
 {
     const auto fields = [](const Settings& value)
     {
-        return std::tie(value.tab, value.followHost, value.manualBpm, value.manualMeter, value.referenceHz,
-                        value.pitchTopNote, value.intervalFrom, value.intervalTo);
+        return std::tie(value.tab, value.showLfoRates, value.referenceHz, value.pitchTopNote,
+                        value.intervalFrom, value.intervalTo);
     };
     return fields(*this) == fields(other);
 }
@@ -128,10 +128,7 @@ void StudioCalcProcessor::getStateInformation(juce::MemoryBlock& dest)
     juce::XmlElement xml(stateTag);
     xml.setAttribute("version", stateVersion);
     xml.setAttribute("tab", saved.tab);
-    xml.setAttribute("followHost", saved.followHost);
-    xml.setAttribute("bpm", saved.manualBpm);
-    xml.setAttribute("meterNumerator", saved.manualMeter.numerator);
-    xml.setAttribute("meterDenominator", saved.manualMeter.denominator);
+    xml.setAttribute("showLfoRates", saved.showLfoRates);
     xml.setAttribute("referenceHz", saved.referenceHz);
     xml.setAttribute("pitchTopNote", saved.pitchTopNote);
     xml.setAttribute("intervalFrom", saved.intervalFrom);
@@ -147,14 +144,7 @@ void StudioCalcProcessor::setStateInformation(const void* data, int size)
 
     Settings restored;
     restored.tab = readInt(*xml, "tab", restored.tab, 0, 2);
-    restored.followHost = xml->getBoolAttribute("followHost", restored.followHost);
-    restored.manualBpm = readNumber(*xml, "bpm", restored.manualBpm, minManualBpm, maxManualBpm);
-    restored.manualMeter.numerator = readInt(*xml, "meterNumerator", restored.manualMeter.numerator,
-                                            1, maxManualNumerator);
-    const auto denominator = readInt(*xml, "meterDenominator", restored.manualMeter.denominator,
-                                     1, maxManualDenominator);
-    if ((denominator & (denominator - 1)) == 0)
-        restored.manualMeter.denominator = denominator;
+    restored.showLfoRates = xml->getBoolAttribute("showLfoRates", restored.showLfoRates);
     restored.referenceHz = readNumber(*xml, "referenceHz", restored.referenceHz, minReferenceHz, maxReferenceHz);
 
     // Older projects stored a Yamaha octave instead of the first visible MIDI note.

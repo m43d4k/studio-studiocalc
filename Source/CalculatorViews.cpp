@@ -11,7 +11,6 @@ namespace studiocalc
 namespace
 {
 using juce::Colour;
-using juce::ComboBox;
 using juce::Graphics;
 using juce::Label;
 using juce::Rectangle;
@@ -27,6 +26,16 @@ constexpr int gap = 12;
 String decimal(double value)
 {
     return String(value, 3);
+}
+
+String formatReverbMs(double milliseconds)
+{
+    double wholeMs = 0.0;
+    const auto fractionalMs = std::modf(milliseconds, &wholeMs);
+    const auto hundredths = std::floor(fractionalMs * 100.0);
+    // Match the reference by rounding exact halfway values up.
+    const auto roundUp = std::fma(fractionalMs, 100.0, -(hundredths + 0.5)) >= 0.0;
+    return String(wholeMs + (hundredths + (roundUp ? 1.0 : 0.0)) / 100.0, 2);
 }
 
 void setupLabel(Label& label, const String& title, float size = 13.0f, Colour colour = colours::secondary)
@@ -111,10 +120,10 @@ public:
         cell.setResult(display, copyable ? display : String());
     }
 
-    void setNumber(int row, int column, double number)
+    void setNumber(int row, int column, double number, String (*format)(double) = decimal)
     {
         const auto valid = std::isfinite(number) && number > 0.0;
-        set(row, column, valid ? decimal(number) : unavailable, valid);
+        set(row, column, valid ? format(number) : unavailable, valid);
     }
 
     void resized() override
@@ -204,7 +213,13 @@ struct DurationValue
 {
     const char* name;
     double length;
-    bool inBars = false;
+};
+
+struct ReverbPreset
+{
+    const char* label;
+    double quarterNotes;
+    double preDelayFraction;
 };
 
 class TimeView final : public CalculatorView
@@ -212,80 +227,55 @@ class TimeView final : public CalculatorView
 public:
     TimeView(StudioCalcProcessor& owner, const CopyValue& copy)
         : processor(owner),
-          sourceField("Tempo source", source), bpmField("Manual BPM", bpm),
-          numeratorField("Manual beats", numerator), denominatorField("Beat unit", denominator),
-          notes({ { "Note", 70 }, { "Straight ms", 105 }, { "Dotted ms", 105 },
-                  { "Triplet ms", 105 }, { "Straight Hz", 105 }, { "Dotted Hz", 105 }, { "Triplet Hz", 105 } },
-                static_cast<int>(noteValues.size()), copy),
-          reverb({ { "Pre-delay", 85 }, { "ms", 105 }, { "Decay", 85 }, { "ms", 105 } }, 4, copy),
-          bars({ { "Bars", 72 }, { "ms", 136 } }, 4, copy)
+          noteLengths({ { "Note", 110 }, { "Straight (ms)", 150 }, { "Dotted (ms)", 150 }, { "Triplet (ms)", 150 } },
+                      static_cast<int>(noteValues.size()), copy),
+          lfoRates({ { "Note", 110 }, { "Straight (Hz)", 150 }, { "Dotted (Hz)", 150 }, { "Triplet (Hz)", 150 } },
+                   static_cast<int>(noteValues.size()), copy),
+          reverb({ { "Size", 180 }, { "Pre-delay (ms)", 125 }, { "Decay (ms)", 125 }, { "Total (ms)", 125 } },
+                 static_cast<int>(reverbPresets.size()), copy)
     {
-        source.addItem("Host", 1);
-        source.addItem("Manual", 2);
-        setupNumber(bpm, "Manual BPM", minManualBpm, maxManualBpm, 0.001);
-        for (int count = 1; count <= maxManualNumerator; ++count)
-            numerator.addItem(String(count), count);
-        for (int unit = 1; unit <= maxManualDenominator; unit *= 2)
-            denominator.addItem("1/" + String(unit), unit);
+        for (auto* tab : { &noteLengthsTab, &lfoRatesTab })
+        {
+            tab->setTitle(tab->getButtonText() + " tab");
+            tab->setToggleable(true);
+        }
+        noteLengthsTab.onClick = [this] { selectNoteTable(false); };
+        lfoRatesTab.onClick = [this] { selectNoteTable(true); };
 
-        source.onChange = [this]
-        {
-            processor.changeSettings([this](auto& value) { value.followHost = source.getSelectedId() == 1; });
-        };
-        bpm.onValueChange = [this]
-        {
-            processor.changeSettings([this](auto& value) { value.manualBpm = bpm.getValue(); });
-        };
-        numerator.onChange = [this]
-        {
-            processor.changeSettings([this](auto& value) { value.manualMeter.numerator = numerator.getSelectedId(); });
-        };
-        denominator.onChange = [this]
-        {
-            processor.changeSettings([this](auto& value) { value.manualMeter.denominator = denominator.getSelectedId(); });
-        };
-
-        setupLabel(status, {}, 13.0f, colours::text);
-        setupLabel(noteTitle, "Note lengths and LFO rates", 16.0f, colours::text);
+        setupLabel(status, {}, 14.0f, colours::text);
         setupLabel(reverbTitle, "Reverb timing", 16.0f, colours::text);
-        setupLabel(barsTitle, "Bar lengths", 16.0f, colours::text);
 
         for (auto* component : std::initializer_list<juce::Component*> {
-                 &sourceField, &bpmField, &numeratorField, &denominatorField, &status,
-                 &noteTitle, &notes, &reverbTitle, &reverb, &barsTitle, &bars })
+                 &status, &noteLengthsTab, &lfoRatesTab, &noteLengths, &reverbTitle, &reverb })
             addAndMakeVisible(*component);
+        addChildComponent(lfoRates);
 
         for (std::size_t row = 0; row < noteValues.size(); ++row)
-            notes.set(static_cast<int>(row), 0, noteValues[row].name);
-        for (std::size_t row = 0; row < preDelays.size(); ++row)
         {
-            reverb.set(static_cast<int>(row), 0, preDelays[row].name);
-            reverb.set(static_cast<int>(row), 2, decays[row].name);
-            bars.set(static_cast<int>(row), 0, barValues[row].name);
+            noteLengths.set(static_cast<int>(row), 0, noteValues[row].name);
+            lfoRates.set(static_cast<int>(row), 0, noteValues[row].name);
         }
+        for (std::size_t row = 0; row < reverbPresets.size(); ++row)
+            reverb.set(static_cast<int>(row), 0, reverbPresets[row].label);
     }
 
     void refresh(const Settings& options, const Transport& transport) override
     {
-        const bool usingHostMeter = options.followHost && transport.meter.has_value();
-        const Meter meter = usingHostMeter ? *transport.meter : options.manualMeter;
-        const double activeBpm = options.followHost ? transport.bpm : options.manualBpm;
-        source.setSelectedId(options.followHost ? 1 : 2, dontSendNotification);
-        bpm.setValue(options.manualBpm, dontSendNotification);
-        bpm.setEnabled(!options.followHost);
-        numerator.setSelectedId(options.manualMeter.numerator, dontSendNotification);
-        denominator.setSelectedId(options.manualMeter.denominator, dontSendNotification);
-        numerator.setEnabled(!usingHostMeter);
-        denominator.setEnabled(!usingHostMeter);
+        const auto bpm = transport.bpm;
+        const auto& meter = transport.meter;
+        const auto tempoText = bpm > 0.0 ? "Host BPM " + decimal(bpm) : String("Waiting for host BPM");
+        const auto meterText = meter ? "Time signature " + String(meter->numerator) + "/" + String(meter->denominator)
+                                     : String("Time signature unavailable");
+        status.setText(tempoText + "   |   " + meterText, dontSendNotification);
 
-        const auto tempoText = activeBpm > 0.0 ? decimal(activeBpm) + " BPM" : String("Waiting for host tempo");
-        const auto meterText = String(meter.numerator) + "/" + String(meter.denominator)
-                               + (usingHostMeter ? " host meter" : " manual meter");
-        status.setText(tempoText + "   /   " + meterText, dontSendNotification);
-
-        const auto length = [activeBpm](double quarters)
+        noteLengthsTab.setToggleState(!options.showLfoRates, dontSendNotification);
+        lfoRatesTab.setToggleState(options.showLfoRates, dontSendNotification);
+        noteLengths.setVisible(!options.showLfoRates);
+        lfoRates.setVisible(options.showLfoRates);
+        auto& noteTable = options.showLfoRates ? lfoRates : noteLengths;
+        const auto length = [bpm](double quarters)
         {
-            return activeBpm > 0.0 ? durationMs(activeBpm, quarters) : 0.0;
+            return bpm > 0.0 ? durationMs(bpm, quarters) : 0.0;
         };
         for (std::size_t row = 0; row < noteValues.size(); ++row)
         {
@@ -294,67 +284,67 @@ public:
             for (std::size_t type = 0; type < factors.size(); ++type)
             {
                 const auto ms = length(quarters * factors[type]);
-                notes.setNumber(static_cast<int>(row), static_cast<int>(type) + 1, ms);
-                notes.setNumber(static_cast<int>(row), static_cast<int>(type) + 4, ms > 0.0 ? frequencyHz(ms) : 0.0);
+                const auto value = options.showLfoRates && ms > 0.0 ? frequencyHz(ms) : ms;
+                noteTable.setNumber(static_cast<int>(row), static_cast<int>(type) + 1, value);
             }
         }
 
-        const auto bar = quartersPerBar(meter);
-        for (std::size_t row = 0; row < preDelays.size(); ++row)
+        for (std::size_t row = 0; row < reverbPresets.size(); ++row)
         {
-            reverb.setNumber(static_cast<int>(row), 1, length(preDelays[row].length));
-            const auto& decay = decays[row];
-            reverb.setNumber(static_cast<int>(row), 3, length(decay.inBars ? decay.length * bar : decay.length));
-            bars.setNumber(static_cast<int>(row), 1, length(barValues[row].length * bar));
+            const auto& preset = reverbPresets[row];
+            const auto times = reverbTimes(length(preset.quarterNotes), preset.preDelayFraction);
+            reverb.setNumber(static_cast<int>(row), 1, times.preDelayMs, formatReverbMs);
+            reverb.setNumber(static_cast<int>(row), 2, times.decayMs, formatReverbMs);
+            reverb.setNumber(static_cast<int>(row), 3, times.totalMs, formatReverbMs);
         }
     }
 
     void resized() override
     {
         auto area = getLocalBounds();
-        auto controls = area.removeFromTop(52);
-        sourceField.setBounds(controls.removeFromLeft(118));
-        controls.removeFromLeft(gap);
-        bpmField.setBounds(controls.removeFromLeft(128));
-        controls.removeFromLeft(gap);
-        numeratorField.setBounds(controls.removeFromLeft(74));
-        controls.removeFromLeft(6);
-        denominatorField.setBounds(controls.removeFromLeft(82));
-        status.setBounds(area.removeFromTop(25));
-        area.removeFromTop(5);
-        noteTitle.setBounds(area.removeFromTop(24));
-        notes.setBounds(area.removeFromTop(235));
+        status.setBounds(area.removeFromTop(30));
+        area.removeFromTop(10);
+
+        auto tableTabs = area.removeFromTop(30);
+        noteLengthsTab.setBounds(tableTabs.removeFromLeft(128));
+        tableTabs.removeFromLeft(6);
+        lfoRatesTab.setBounds(tableTabs.removeFromLeft(128));
+        area.removeFromTop(7);
+        constexpr int rowHeight = 24;
+        constexpr int notesHeight = headingHeight + static_cast<int>(noteValues.size()) * rowHeight + 1;
+        const auto tableBounds = area.removeFromTop(notesHeight);
+        noteLengths.setBounds(tableBounds);
+        lfoRates.setBounds(tableBounds);
         area.removeFromTop(gap);
 
-        auto left = area.removeFromLeft((area.getWidth() - gap) * 5 / 8);
-        area.removeFromLeft(gap);
-        reverbTitle.setBounds(left.removeFromTop(24));
-        reverb.setBounds(left);
-        barsTitle.setBounds(area.removeFromTop(24));
-        bars.setBounds(area);
+        constexpr int reverbHeight = headingHeight + static_cast<int>(reverbPresets.size()) * rowHeight + 1;
+        reverbTitle.setBounds(area.removeFromTop(24));
+        reverb.setBounds(area.removeFromTop(reverbHeight));
     }
 
 private:
-    static constexpr std::array<DurationValue, 7> noteValues {{
+    void selectNoteTable(bool showLfoRates)
+    {
+        processor.changeSettings([showLfoRates](auto& value) { value.showLfoRates = showLfoRates; });
+        refresh(processor.getSettings(), processor.getTransport());
+    }
+
+    static constexpr std::array<DurationValue, 10> noteValues {{
         { "1/1", 4.0 }, { "1/2", 2.0 }, { "1/4", 1.0 }, { "1/8", 0.5 },
-        { "1/16", 0.25 }, { "1/32", 0.125 }, { "1/64", 0.0625 }
+        { "1/16", 0.25 }, { "1/32", 0.125 }, { "1/64", 0.0625 },
+        { "1/128", 4.0 / 128.0 }, { "1/256", 4.0 / 256.0 }, { "1/512", 4.0 / 512.0 }
     }};
-    static constexpr std::array<DurationValue, 4> preDelays {{
-        { "1/128", 0.03125 }, { "1/64", 0.0625 }, { "1/32", 0.125 }, { "1/16", 0.25 }
-    }};
-    static constexpr std::array<DurationValue, 4> decays {{
-        { "1/4", 1.0 }, { "1/2", 2.0 }, { "1/1", 4.0 }, { "2 bars", 2.0, true }
-    }};
-    static constexpr std::array<DurationValue, 4> barValues {{
-        { "1/2", 0.5 }, { "1", 1.0 }, { "2", 2.0 }, { "4", 4.0 }
+    static constexpr std::array<ReverbPreset, 4> reverbPresets {{
+        { "Hall (2 bars in 4/4)", 8.0, 1.0 / 64.0 },
+        { "Large Room (1 bar in 4/4)", 4.0, 1.0 / 64.0 },
+        { "Small Room (1/2 note)", 2.0, 1.0 / 64.0 },
+        { "Tight (1/4 note)", 1.0, 1.0 / 128.0 }
     }};
 
     StudioCalcProcessor& processor;
-    ComboBox source, numerator, denominator;
-    Slider bpm;
-    LabeledControl sourceField, bpmField, numeratorField, denominatorField;
-    Label status, noteTitle, reverbTitle, barsTitle;
-    DataTable notes, reverb, bars;
+    TextButton noteLengthsTab { "Note lengths" }, lfoRatesTab { "LFO rates" };
+    Label status, reverbTitle;
+    DataTable noteLengths, lfoRates, reverb;
 };
 
 class PitchView final : public CalculatorView, private juce::TableListBoxModel
@@ -421,12 +411,11 @@ public:
         notes.setBounds(area);
 
         const auto tableWidth = notes.getViewport()->getMaximumVisibleWidth();
+        const auto columnWidth = tableWidth / 3;
         auto& header = notes.getHeader();
-        header.setColumnWidth(1, tableWidth / 5);
-        header.setColumnWidth(2, tableWidth / 5);
-        header.setColumnWidth(3, tableWidth * 3 / 10);
-        header.setColumnWidth(4, tableWidth - header.getColumnWidth(1)
-                                            - header.getColumnWidth(2) - header.getColumnWidth(3));
+        header.setColumnWidth(1, columnWidth);
+        header.setColumnWidth(2, columnWidth);
+        header.setColumnWidth(3, tableWidth - 2 * columnWidth);
     }
 
 private:
@@ -453,7 +442,7 @@ private:
         const auto midi = firstMidiNote + row;
         const auto hz = pitchHz(midi, displayedReferenceHz);
         const auto index = static_cast<std::size_t>(columnId - 1);
-        const std::array values { String(noteName(midi)), String(midi), decimal(hz), decimal(periodMs(hz)) };
+        const std::array values { String(noteName(midi)), String(midi), decimal(hz) };
         cell->setTitle(String(columnNames[index]) + " " + values[index]);
         cell->setResult(values[index], values[index]);
         return cell;
@@ -472,7 +461,7 @@ private:
         }
     }
 
-    static constexpr std::array columnNames { "Note", "MIDI", "Frequency (Hz)", "Period (ms)" };
+    static constexpr std::array columnNames { "Note", "MIDI", "Frequency (Hz)" };
     StudioCalcProcessor& processor;
     CopyValue copyResult;
     double displayedReferenceHz = defaultReferenceHz;

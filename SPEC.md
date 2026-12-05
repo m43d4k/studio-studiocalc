@@ -14,12 +14,11 @@
 
 BPMに基づく時間・周波数の計算。
 
-- ホストBPMへの自動追従
-- BPMの手動入力
-- 通常音符・付点音符・三連符の時間（ms）
-- リバーブのPre-delay・Decay用の時間
-- LFOの周波数（Hz）
-- 小節単位の時間表示
+- ホストのBPMに自動追従し、ホストの拍子を表示
+- BPMが取得できないときは計算結果をダッシュで表示
+- Note lengthsとLFO ratesをサブタブで切り替え、選択中のサブタブを保存
+- 両サブタブに1/1〜1/512の通常音符・付点音符・三連符を表示し、Note lengthsは時間（ms）、LFO ratesは周波数（Hz）を表示
+- Hall・Large Room・Small Room・TightのPre-delay・Decay・Totalを表示。合計はそれぞれ四分音符8・4・2・1個分。 [AudioCalc Delay & Reverb](https://audiocalc.warfarcana.com/delay-reverb)
 
 ## Pitch タブ
 
@@ -28,7 +27,6 @@ BPMに基づく時間・周波数の計算。
 - ノート名
 - MIDIノート番号
 - 周波数（Hz）
-- 波形周期（ms）
 - MIDI 0〜127の一覧を縦にスクロールしてオクターブをまたいで参照。表示位置を保存
 - Yamaha基準のノート表記（MIDI 60 = C3）
 - 基準周波数の変更（初期値：A3 = 440 Hz）

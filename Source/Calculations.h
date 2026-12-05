@@ -27,8 +27,15 @@ struct Meter
 
 double durationMs(double bpm, double quarterNotes) noexcept;
 double frequencyHz(double milliseconds) noexcept;
-double quartersPerBar(Meter meter) noexcept;
-double periodMs(double hertz) noexcept;
+
+struct ReverbTimes
+{
+    double preDelayMs;
+    double decayMs;
+    double totalMs;
+};
+
+ReverbTimes reverbTimes(double totalMs, double preDelayFraction) noexcept;
 
 bool isMidiNote(int midi) noexcept;
 std::string noteName(int midi);

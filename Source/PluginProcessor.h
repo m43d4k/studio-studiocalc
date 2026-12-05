@@ -12,9 +12,7 @@ namespace studiocalc
 struct Settings
 {
     int tab = 0;
-    bool followHost = true;
-    double manualBpm = 120.0;
-    Meter manualMeter;
+    bool showLfoRates = false;
     double referenceHz = defaultReferenceHz;
     int pitchTopNote = middleC;
     int intervalFrom = 0;
@@ -23,12 +21,8 @@ struct Settings
     bool operator==(const Settings& other) const noexcept;
 };
 
-constexpr double minManualBpm = 1.0;
-constexpr double maxManualBpm = 999.999;
 constexpr double minReferenceHz = 1.0;
 constexpr double maxReferenceHz = 9999.999;
-constexpr int maxManualNumerator = 32;
-constexpr int maxManualDenominator = 32;
 
 struct Transport
 {

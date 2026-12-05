@@ -15,14 +15,10 @@ double frequencyHz(double milliseconds) noexcept
     return 1000.0 / milliseconds;
 }
 
-double periodMs(double hertz) noexcept
+ReverbTimes reverbTimes(double totalMs, double preDelayFraction) noexcept
 {
-    return 1000.0 / hertz;
-}
-
-double quartersPerBar(Meter meter) noexcept
-{
-    return 4.0 * meter.numerator / meter.denominator;
+    const auto preDelayMs = totalMs * preDelayFraction;
+    return { preDelayMs, totalMs - preDelayMs, totalMs };
 }
 
 bool isMidiNote(int midi) noexcept

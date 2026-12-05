@@ -16,11 +16,8 @@ void configureTheme(juce::LookAndFeel_V4& theme)
     theme.setColour(juce::TextButton::buttonOnColourId, colours::accent);
     theme.setColour(juce::TextButton::textColourOffId, colours::text);
     theme.setColour(juce::TextButton::textColourOnId, colours::background);
-    theme.setColour(juce::ComboBox::backgroundColourId, colours::panel);
-    theme.setColour(juce::ComboBox::textColourId, colours::text);
+    // LookAndFeel_V4 uses this colour for text button outlines.
     theme.setColour(juce::ComboBox::outlineColourId, colours::outline);
-    theme.setColour(juce::ComboBox::focusedOutlineColourId, colours::accent);
-    theme.setColour(juce::ComboBox::arrowColourId, colours::secondary);
     theme.setColour(juce::PopupMenu::backgroundColourId, colours::panel);
     theme.setColour(juce::PopupMenu::textColourId, colours::text);
     theme.setColour(juce::PopupMenu::highlightedBackgroundColourId, colours::accent);
@@ -135,7 +132,7 @@ void StudioCalcEditor::refresh()
         }
     }
 
-    if (settingsChanged || (options.tab == 0 && options.followHost && !(transport == lastTransport)))
+    if (settingsChanged || (options.tab == 0 && !(transport == lastTransport)))
         views[static_cast<std::size_t>(options.tab)]->refresh(options, transport);
 
     lastSettings = options;
