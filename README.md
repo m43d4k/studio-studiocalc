@@ -22,6 +22,8 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ```
 
+ローカルのソースを使う場合は、`CMakeLists.txt` の指定と同じ版を用意し、上の構成コマンドに `-DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE` と `-DFETCHCONTENT_SOURCE_DIR_CLAP_JUCE_EXTENSIONS=/path/to/clap-juce-extensions` を追加する。CLAP ラッパーには `clap-libs/clap` と `clap-libs/clap-helpers` が必要になる。参照先は `build/CMakeCache.txt` に保存され、mise の各タスクでも再利用される。
+
 生成されたバンドルを対応するプラグインフォルダにコピーし、DAWで再スキャンする。
 
 | 形式 | ビルド出力 | ユーザー用プラグインフォルダ |
@@ -36,5 +38,15 @@ cmake --build build --parallel
 ```sh
 ctest --test-dir build --output-on-failure
 ```
+
+## macOS arm64 向けのリリース
+
+mise と uv を使う場合は `mise run build` で上記と同じ `build/` に CLAP と VST3 をビルドできる。初回は必要に応じて uv が `.venv` を作成する。リリースの準備と公開には認証済みの GitHub CLI（`gh`）を使用する。
+
+1. `mise run prepare-release X.Y.Z` に `v` を付けずに版番号を渡す。CMake の版番号を更新し、前回の公開タグ以降（初回は全履歴）のコミットから `release-notes/vX.Y.Z.md` の下書きを作成する。再実行時は既存のノートを保持する。
+2. 計算ロジックのテスト、両形式の署名と arm64 の検証結果を確認する。配布用の `build/release/StudioCalc-vX.Y.Z-macOS-arm64.zip` には、直下に `StudioCalc.clap` と `StudioCalc.vst3` が入る。
+3. ノートの先頭行を `# リリースタイトル`、以降を利用者向けの説明に仕上げ、`<!-- DRAFT -->` と作業用のコミット一覧を削除する。
+4. 公開の承認後、版番号とノートを含む変更をコミットし、そのコミットを GitHub に反映する。作業ツリーがクリーンな状態で `mise run release` を実行する。
+5. 公開タスクは GitHub に HEAD が存在することを確認し、再ビルドと検証後にタグを作成して ZIP 付きの GitHub Release を公開する。タスク内で `git push` は実行しない。
 
 機能の詳細は [仕様書](SPEC.md) を参照。
