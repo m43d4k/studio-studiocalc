@@ -24,9 +24,9 @@ target_compile_features(StudioCalcCalculations PUBLIC cxx_std_17)
 set_target_properties(StudioCalcCalculations PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 juce_add_plugin(StudioCalc
-    COMPANY_NAME StudioCalc
-    BUNDLE_ID com.studiocalc.plugin
-    PLUGIN_MANUFACTURER_CODE Scal
+    COMPANY_NAME Warf
+    BUNDLE_ID com.warfarcana.studiocalc.Vst3
+    PLUGIN_MANUFACTURER_CODE Warf
     PLUGIN_CODE Stcl
     PRODUCT_NAME StudioCalc
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
@@ -50,10 +50,13 @@ target_link_libraries(StudioCalc PRIVATE
 
 clap_juce_extensions_plugin(
     TARGET StudioCalc
-    CLAP_ID com.studiocalc.plugin
+    CLAP_ID com.warfarcana.studiocalc
     CLAP_FEATURES audio-effect utility mono stereo)
 
 if(APPLE)
+    set_target_properties(StudioCalc_CLAP PROPERTIES
+        MACOSX_BUNDLE_GUI_IDENTIFIER com.warfarcana.studiocalc.Clap)
+
     foreach(plugin_target IN ITEMS StudioCalc_CLAP StudioCalc_VST3)
         add_custom_command(TARGET ${plugin_target} POST_BUILD
             COMMAND /usr/bin/codesign --force --sign - --timestamp=none
