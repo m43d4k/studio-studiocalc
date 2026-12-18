@@ -1,21 +1,21 @@
 # StudioCalc
 
-音楽制作に必要な時間・周波数・音程を計算するユーティリティプラグイン。
+音楽制作に使う時間・周波数・音程を DAW 上で確認できるユーティリティプラグイン。
 
-## Features
+## 機能
 
-- Time：BPMに基づくディレイ・リバーブタイムの計算
-- Pitch：ノート名・MIDI番号・周波数の対応表
-- Interval：2つの音名を選び、上行・下行の半音数と音程を比較
+- **Time** — DAW の BPM に基づくディレイタイム、リバーブタイム、LFO 周波数の計算
+- **Pitch** — ノート名・MIDI 番号・周波数の対応表
+- **Interval** — 2音間の半音数と音程の計算（上行・下行）
 
-## Platform
+## 対応環境
 
 - macOS（Apple Silicon）
 - CLAP / VST3
 
-## ビルド
+## ビルドとインストール
 
-Xcodeのコマンドラインツール、Git、CMake 3.22以降、Ninjaを使用する。初回の構成時にJUCEとCLAPラッパーのソースを取得する。
+Xcode のコマンドラインツール、Git、CMake 3.22 以降、Ninja を使用する。リポジトリのルートで次のコマンドを実行する。初回の構成時に JUCE と CLAP ラッパーのソースを取得する。
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -24,7 +24,7 @@ cmake --build build --parallel
 
 ローカルのソースを使う場合は、`CMakeLists.txt` の指定と同じ版を用意し、上の構成コマンドに `-DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE` と `-DFETCHCONTENT_SOURCE_DIR_CLAP_JUCE_EXTENSIONS=/path/to/clap-juce-extensions` を追加する。CLAP ラッパーには `clap-libs/clap` と `clap-libs/clap-helpers` が必要になる。参照先は `build/CMakeCache.txt` に保存され、mise の各タスクでも再利用される。
 
-生成されたバンドルを対応するプラグインフォルダにコピーし、DAWで再スキャンする。
+使用する形式のバンドルを対応するプラグインフォルダにコピーし、DAW で再スキャンする。
 
 | 形式 | ビルド出力 | ユーザー用プラグインフォルダ |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ cmake --build build --parallel
 
 ## テスト
 
-音価、周波数、音程、MIDIノートの範囲を確認する。
+ビルド後、リポジトリのルートで計算ロジックのテストを実行する。
 
 ```sh
 ctest --test-dir build --output-on-failure
@@ -49,4 +49,7 @@ mise と uv を使う場合は `mise run build` で上記と同じ `build/` に 
 4. 公開の承認後、版番号とノートを含む変更をコミットし、そのコミットを GitHub に反映する。作業ツリーがクリーンな状態で `mise run release` を実行する。
 5. 公開タスクは GitHub に HEAD が存在することを確認し、再ビルドと検証後にタグを作成して ZIP 付きの GitHub Release を公開する。タスク内で `git push` は実行しない。
 
-機能の詳細は [仕様書](SPEC.md) を参照。
+## ドキュメント
+
+- 計算式、表示、操作時の挙動、プロジェクトに保存する状態は [仕様書](SPEC.md) を参照。
+- リポジトリでの開発と動作確認に関する指示は [作業ルール](AGENTS.md) を参照。
